@@ -235,6 +235,7 @@ export function PlayerController() {
 
     // Random sudden room jumpscare inside any room (cooldown-gated)
     if (
+      !store.blackoutActive &&
       !store.activeScare &&
       !store.activeChallenge &&
       !store.isHiding &&
@@ -321,7 +322,8 @@ export function PlayerController() {
       camera.position.set(posRef.current.x, 1.42, posRef.current.z);
     }
 
-    const shakeAmt = store.activeScare ? 0.045 : 0;
+    const shakeAmt =
+      store.suzyPenaltyStage === 'suzy_attack' ? 0.075 : store.activeScare ? 0.045 : 0;
     const shakeX = shakeAmt ? (Math.random() - 0.5) * shakeAmt : 0;
     const shakeY = shakeAmt ? (Math.random() - 0.5) * shakeAmt : 0;
     _euler.set(pitchRef.current + shakeY, yawRef.current + shakeX, 0, 'YXZ');
@@ -336,7 +338,7 @@ export function PlayerController() {
       return Math.abs(d);
     };
 
-    if (!store.isHiding && !store.activeChallenge && nowT >= ts.cooldownUntil) {
+    if (!store.blackoutActive && !store.isHiding && !store.activeChallenge && nowT >= ts.cooldownUntil) {
       const deltaFromRef = angleDiff(yawRef.current, ts.refYaw);
       if (ts.phase === 'idle') {
         if (deltaFromRef >= 2.0) {
@@ -388,7 +390,8 @@ export function PlayerController() {
     // Flashlight with low-battery flicker
     const lowBatFlicker =
       store.flashlightBattery < 16 && Math.sin(state.clock.elapsedTime * 29) > 0.6 ? 0.3 : 1.0;
-    const beamActive = store.flashlightOn && !store.isHiding && store.flashlightBattery > 0.5;
+    const beamActive =
+      !store.blackoutActive && store.flashlightOn && !store.isHiding && store.flashlightBattery > 0.5;
 
     if (spotRef.current) {
       camera.getWorldDirection(_forward);

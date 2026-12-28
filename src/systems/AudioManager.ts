@@ -583,6 +583,67 @@ class AudioManagerImpl {
     window.setTimeout(() => this.playTone(783.99, 0.42, 'triangle', 0.12), 180);
   }
 
+  /** Heavy electrical power-down blackout boom when a Suzy challenge fails */
+  public playPowerOutage(): void {
+    if (this.muted) return;
+    const ctx = this.ensureContext();
+    const dest = this.channels.effects;
+    if (!ctx || !dest) return;
+    const now = ctx.currentTime;
+
+    // 1. Breaker metallic clunk
+    const clunk = ctx.createOscillator();
+    clunk.type = 'square';
+    clunk.frequency.setValueAtTime(190, now);
+    clunk.frequency.exponentialRampToValueAtTime(42, now + 0.12);
+    const cg = ctx.createGain();
+    cg.gain.setValueAtTime(0.32, now);
+    cg.gain.exponentialRampToValueAtTime(0.0001, now + 0.14);
+    clunk.connect(cg);
+    cg.connect(dest);
+    clunk.start(now);
+    clunk.stop(now + 0.15);
+
+    // 2. Long descending power-down hum
+    const hum = ctx.createOscillator();
+    hum.type = 'sawtooth';
+    hum.frequency.setValueAtTime(165, now);
+    hum.frequency.exponentialRampToValueAtTime(24, now + 1.65);
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(520, now);
+    lp.frequency.exponentialRampToValueAtTime(90, now + 1.65);
+    const hg = ctx.createGain();
+    hg.gain.setValueAtTime(0.22, now);
+    hg.gain.exponentialRampToValueAtTime(0.0001, now + 1.75);
+    hum.connect(lp);
+    lp.connect(hg);
+    hg.connect(dest);
+    hum.start(now);
+    hum.stop(now + 1.8);
+
+    // 3. Eerie low breathing noise fade in darkness
+    const bufLen = Math.floor(ctx.sampleRate * 1.9);
+    const buffer = ctx.createBuffer(1, bufLen, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < bufLen; i++) {
+      data[i] = (Math.random() * 2 - 1) * Math.sin((i / bufLen) * Math.PI);
+    }
+    const noise = ctx.createBufferSource();
+    noise.buffer = buffer;
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.value = 340;
+    bp.Q.value = 1.4;
+    const ng = ctx.createGain();
+    ng.gain.setValueAtTime(0.08, now);
+    ng.gain.exponentialRampToValueAtTime(0.0001, now + 1.9);
+    noise.connect(bp);
+    bp.connect(ng);
+    ng.connect(dest);
+    noise.start(now);
+  }
+
   /** Speaks eerie Uzbek lines using browser SpeechSynthesis when available */
   public speakUzbek(text: string, options?: { pitch?: number; rate?: number; urgent?: boolean }): void {
     if (this.muted || typeof window === 'undefined' || !('speechSynthesis' in window)) return;

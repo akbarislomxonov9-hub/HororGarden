@@ -260,3 +260,5 @@ export interface GhostChallenge {
   imageIndex: 0 | 1 | 2;
 }
 
+export type SuzyPenaltyStage = 'none' | 'blackout' | 'suzy_attack';
+

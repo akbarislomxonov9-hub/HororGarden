@@ -15,6 +15,7 @@ import {
   RoomId,
   SaveDataV2,
   ScareTriggerKind,
+  SuzyPenaltyStage,
   TimelineEntry,
 } from '../types/game';
 import { AudioManager } from '../systems/AudioManager';
@@ -87,6 +88,9 @@ interface GameStoreState {
   activeChallenge: GhostChallenge | null;
   roomScaredIds: string[];
   customGhostImages: [string | null, string | null, string | null];
+  blackoutActive: boolean;
+  suzyPenaltyStage: SuzyPenaltyStage;
+  suzyPenaltyLine: string;
 
   // Actions
   setPhase: (phase: GamePhase) => void;
@@ -143,6 +147,7 @@ interface GameStoreState {
   clearScare: () => void;
   startGhostChallenge: (baseYaw: number, forceType?: GhostChallengeType) => void;
   tickGhostChallenge: (dt: number, isMoving: boolean, currentYaw: number) => void;
+  triggerSuzyBlackoutAttack: (reasonLine?: string) => void;
   setCustomGhostImage: (slot: 0 | 1 | 2, dataUrl: string | null) => void;
 }
 
@@ -151,6 +156,19 @@ AudioManager.syncSettings(initialSettings);
 
 let subtitleTimer: number | null = null;
 let scareTimer: number | null = null;
+let penaltyTimer1: number | null = null;
+let penaltyTimer2: number | null = null;
+
+function clearPenaltyTimers() {
+  if (penaltyTimer1 !== null) {
+    window.clearTimeout(penaltyTimer1);
+    penaltyTimer1 = null;
+  }
+  if (penaltyTimer2 !== null) {
+    window.clearTimeout(penaltyTimer2);
+    penaltyTimer2 = null;
+  }
+}
 
 const ROOM_SCARE_LINES: Record<string, string> = {
   reception: 'Qaytib keldingmi?.. Qabulxonadan chiqa olmaysan!',
@@ -317,6 +335,9 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
   activeChallenge: null,
   roomScaredIds: [],
   customGhostImages: [null, null, null],
+  blackoutActive: false,
+  suzyPenaltyStage: 'none',
+  suzyPenaltyLine: '',
 
   setPhase: (next) => {
     const curr = get().phase;
@@ -396,12 +417,16 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
   },
 
   startNewGame: (skipIntro = false) => {
+    clearPenaltyTimers();
     AudioManager.unlock();
     AudioManager.playUiClick();
     SaveManager.clearSave();
     set({
       phase: skipIntro ? 'playing' : 'intro',
       introTarget: skipIntro ? 'main_menu' : 'playing',
+      blackoutActive: false,
+      suzyPenaltyStage: 'none',
+      suzyPenaltyLine: '',
       activeCutscene: null,
       activeEnding: null,
       currentChapterId: 'chapter_1',
@@ -598,6 +623,7 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
   },
 
   returnToMainMenu: () => {
+    clearPenaltyTimers();
     document.exitPointerLock?.();
     AudioManager.playUiClick();
     AudioManager.setMuffled(false);
@@ -612,6 +638,12 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
       isHiding: false,
       hidingSpotId: null,
       dangerLevel: 0,
+      activeScare: null,
+      activeChallenge: null,
+      blackoutActive: false,
+      suzyPenaltyStage: 'none',
+      suzyPenaltyLine: '',
+      roomLightsOn: { ...DEFAULT_ROOM_LIGHTS },
     });
   },
 
@@ -1100,18 +1132,11 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
 
     const nextTime = ch.timeLeft - dt;
 
-    // Immediate failure check for "freeze" if player moves significantly after 0.6s grace window
+    // Immediate failure check for "freeze" if player moves significantly after 0.65s grace window
     const elapsed = ch.totalTime - ch.timeLeft;
     if (ch.type === 'freeze' && elapsed > 0.65 && isMoving) {
       set({ activeChallenge: null });
-      get().triggerScare('challenge_fail', {
-        uzbekLine: 'QIMIRLADING!! JILMAYISHIMNI KO‘R!',
-        imageIndex: 1,
-        durationMs: 1550,
-        heavy: true,
-      });
-      get().drainBattery(8);
-      get().pushNotification('Arvoh sharti buzildi! (-8% batareya)', 'danger');
+      get().triggerSuzyBlackoutAttack('QIMIRLADING!! CHIROQLAR O‘CHDI... SUZY KELDI!');
       return;
     }
 
@@ -1132,19 +1157,77 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
         get().setSubtitle('Yaxshi... Hozircha tirik qolding.', 3200);
         AudioManager.speakUzbek('Yaxshi... Hozircha tirik qolding.', { pitch: 0.65, rate: 0.85, urgent: true });
       } else {
-        get().triggerScare('challenge_fail', {
-          uzbekLine: 'SHARTNI BAJARMADING!! MEN KELMOQDAMAN!',
-          imageIndex: 1,
-          durationMs: 1650,
-          heavy: true,
-        });
-        get().drainBattery(10);
-        get().pushNotification('Arvoh sharti bajarilmadi! (-10% batareya)', 'danger');
+        get().triggerSuzyBlackoutAttack('SHARTNI BAJARMADING!! ENDI MEN KELMOQDAMAN!');
       }
       return;
     }
 
     set({ activeChallenge: { ...ch, timeLeft: nextTime } });
+  },
+
+  triggerSuzyBlackoutAttack: (reasonLine = 'SHARTNI BUZDING!! ENDI MENING NAVBATIM!') => {
+    clearPenaltyTimers();
+    if (scareTimer !== null) {
+      window.clearTimeout(scareTimer);
+      scareTimer = null;
+    }
+
+    const savedLights = { ...get().roomLightsOn };
+    const allDark: Record<string, boolean> = {};
+    for (const k of Object.keys(DEFAULT_ROOM_LIGHTS)) {
+      allDark[k] = false;
+    }
+
+    // Stage 1: Total pitch blackout — ALL room lights & flashlight cut out
+    AudioManager.playPowerOutage();
+    AudioManager.setMuffled(true);
+    AudioManager.speakUzbek('Chiroqlar o‘chdi... Suzy kelmoqda!', {
+      pitch: 0.5,
+      rate: 0.85,
+      urgent: true,
+    });
+
+    set({
+      activeScare: null,
+      activeChallenge: null,
+      activePrompt: null,
+      flashlightOn: false,
+      roomLightsOn: allDark,
+      blackoutActive: true,
+      suzyPenaltyStage: 'blackout',
+      suzyPenaltyLine: reasonLine,
+    });
+    get().setSubtitle('Hamma yoq qorong‘u bo‘ldi... Suzy kelmoqda...', 2200);
+
+    // Stage 2: Suzy slams straight into the pitch-black screen with a giant grin!
+    penaltyTimer1 = window.setTimeout(() => {
+      penaltyTimer1 = null;
+      if (get().phase !== 'playing') return;
+      AudioManager.playJumpscareScreech(true);
+      AudioManager.speakUzbek(reasonLine, { pitch: 0.44, rate: 0.96, urgent: true });
+      set({
+        suzyPenaltyStage: 'suzy_attack',
+      });
+      get().setSubtitle(reasonLine, 3200);
+    }, 2100);
+
+    // Stage 3: Restore lights after terror subsides, leaving slight battery drain
+    penaltyTimer2 = window.setTimeout(() => {
+      penaltyTimer2 = null;
+      AudioManager.setMuffled(false);
+      const nextBat = Math.max(10, get().flashlightBattery - 12);
+      set({
+        blackoutActive: false,
+        suzyPenaltyStage: 'none',
+        suzyPenaltyLine: '',
+        roomLightsOn: savedLights,
+        flashlightBattery: nextBat,
+      });
+      if (get().phase === 'playing') {
+        get().pushNotification('Suzy shartni buzganing uchun jazoladi (-12% batareya)', 'danger');
+        get().setSubtitle('Yana bir bor shartni buzma...', 3600);
+      }
+    }, 4900);
   },
 
   setCustomGhostImage: (slot, dataUrl) => {
