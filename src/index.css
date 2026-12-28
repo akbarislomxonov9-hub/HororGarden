@@ -1,0 +1,194 @@
+@import "tailwindcss";
+
+:root {
+  --kg-primary-purple: #7954a8;
+  --kg-dark-purple: #30243d;
+  --kg-old-yellow: #e7c75b;
+  --kg-toy-blue: #5799cb;
+  --kg-soft-green: #78a96c;
+  --kg-warm-orange: #d99054;
+  --kg-env-dark: #171820;
+  --kg-warm-light: #efcb9a;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    background-color: var(--kg-env-dark);
+    font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    color: var(--kg-warm-light);
+  }
+}
+
+.font-display {
+  font-family: 'Fraunces', Georgia, serif;
+}
+
+.font-mono-ui {
+  font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Subtle film grain & vignette over the 3D scene without stalling software WebGL */
+.scene-vignette {
+  pointer-events: none;
+  background: radial-gradient(
+    ellipse at center,
+    transparent 45%,
+    rgba(23, 24, 32, 0.55) 82%,
+    rgba(10, 10, 15, 0.85) 100%
+  );
+}
+
+/* Custom sleek range slider for settings */
+input[type='range'].kg-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 3px;
+  border-radius: 2px;
+  background: rgba(239, 203, 154, 0.2);
+  outline: none;
+}
+
+input[type='range'].kg-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 2px;
+  background: var(--kg-old-yellow);
+  cursor: pointer;
+  border: 1px solid #171820;
+  transition: transform 150ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+input[type='range'].kg-slider::-webkit-slider-thumb:hover {
+  transform: scale(1.15);
+}
+
+input[type='range'].kg-slider::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 2px;
+  background: var(--kg-old-yellow);
+  cursor: pointer;
+  border: 1px solid #171820;
+}
+
+@keyframes kgSlowSpin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.kg-spin-slow {
+  animation: kgSlowSpin 9s linear infinite;
+}
+
+@keyframes kgFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.kg-fade-in {
+  animation: kgFadeIn 260ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* Thin scrollbar for journal/inventory lists */
+.kg-scroll::-webkit-scrollbar {
+  width: 5px;
+}
+.kg-scroll::-webkit-scrollbar-track {
+  background: rgba(23, 24, 32, 0.4);
+}
+.kg-scroll::-webkit-scrollbar-thumb {
+  background: rgba(121, 84, 168, 0.45);
+  border-radius: 2px;
+}
+
+@keyframes kgJumpscarePop {
+  0% {
+    opacity: 0;
+    transform: scale(0.55) translate3d(0, 12px, 0);
+  }
+  12% {
+    opacity: 1;
+    transform: scale(1.14) translate3d(-10px, -6px, 0);
+  }
+  26% {
+    transform: scale(1.06) translate3d(12px, 8px, 0);
+  }
+  42% {
+    transform: scale(1.16) translate3d(-8px, 6px, 0);
+  }
+  62% {
+    transform: scale(1.09) translate3d(7px, -7px, 0);
+  }
+  85% {
+    opacity: 1;
+    transform: scale(1.12) translate3d(-3px, 2px, 0);
+  }
+  100% {
+    opacity: 0.92;
+    transform: scale(1.18) translate3d(0, 0, 0);
+  }
+}
+
+.kg-jumpscare-pop {
+  animation: kgJumpscarePop 180ms steps(2, end) forwards, kgScreenShake 95ms infinite;
+}
+
+@keyframes kgScreenShake {
+  0% {
+    transform: translate3d(0, 0, 0) scale(1.12);
+  }
+  25% {
+    transform: translate3d(-9px, 6px, 0) scale(1.14);
+  }
+  50% {
+    transform: translate3d(10px, -7px, 0) scale(1.1);
+  }
+  75% {
+    transform: translate3d(-6px, -5px, 0) scale(1.15);
+  }
+  100% {
+    transform: translate3d(7px, 5px, 0) scale(1.12);
+  }
+}
+
+@keyframes kgFlash {
+  0% {
+    opacity: 0.72;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+.kg-flash {
+  animation: kgFlash 280ms ease-out forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kg-spin-slow,
+  .kg-fade-in,
+  .kg-jumpscare-pop,
+  .kg-flash {
+    animation: none;
+  }
+}

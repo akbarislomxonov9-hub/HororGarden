@@ -1,0 +1,6 @@
+{
+  "name": "The Kindergarten: The Place That Never Forgot",
+  "description": "A browser-based 3D horror adventure game set inside the abandoned Sunflower Kindergarten. Explore interconnected rooms, uncover forgotten documents, unlock doors, and meet the mascots who never left.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
